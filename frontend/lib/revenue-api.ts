@@ -2,6 +2,21 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000'
 ).replace(/\/$/, '')
 
+export interface WaitlistResponse {
+  message: string
+}
+
+export function submitWaitlistSignup(input: {
+  email: string
+  consent: true
+  website: string
+}): Promise<WaitlistResponse> {
+  return request<WaitlistResponse>('/waitlist', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export type RunStatus =
   | 'queued'
   | 'interpreting'

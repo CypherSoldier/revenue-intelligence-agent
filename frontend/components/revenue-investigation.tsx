@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
+import Link from 'next/link'
 
 import {
   ApiHealth,
@@ -502,6 +503,7 @@ export function RevenueInvestigation() {
               <span id="question-help">Questions are limited to the synthetic January–June 2025 revenue dataset.</span>
               <span>{question.length}/2000</span>
             </div>
+              <p className="question-disclosure">Do not submit personal or confidential information. Your question and its query evidence are processed by Gemini and saved with the run. Read the <Link href="/privacy">privacy notice</Link> and <Link href="/terms">demo terms</Link>.</p>
             {(validationError || requestError) && (
               <div className="request-error" id="question-error" role="alert">
                 <AlertCircle size={15} /><span>{validationError ?? requestError}</span>

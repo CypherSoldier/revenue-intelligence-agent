@@ -1,6 +1,6 @@
-import RevenueInvestigation from '@/components/revenue-investigation'
+import LandingPage from '@/components/landing-page'
 
 export default function Page() {
-  return <RevenueInvestigation />
+  return <LandingPage />
 }
 

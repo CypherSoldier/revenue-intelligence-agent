@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import './landing-page.css'
 
 export const metadata: Metadata = {
-  title: 'Revenue Investigation',
-  description: 'A focused workspace for exploring evidence-backed revenue questions.',
+  title: 'Revenue Investigation — Synthetic Data Prototype',
+  description: 'Explore a transparent revenue investigation prototype using synthetic January–June 2025 data.',
 }
 
 export const viewport: Viewport = {

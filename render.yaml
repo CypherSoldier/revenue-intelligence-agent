@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: revenue-investigation-api
+    runtime: python
+    plan: free
+    numInstances: 1
+    buildCommand: pip install uv && uv sync --project backend --frozen --no-dev && uv run --project backend --directory backend python -m app.data.seed
+    startCommand: uv run --project backend --directory backend uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: INVESTIGATIONS_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_HASH_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WAITLIST_DATABASE_URL
+        sync: false
+      - key: LIMITER_DATABASE_URL
+        sync: false
+      - key: RUN_METADATA_DATABASE_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: TRUSTED_PROXY_CIDRS
+        sync: false

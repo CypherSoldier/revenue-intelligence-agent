@@ -62,8 +62,8 @@ def initialize_run_store() -> None:
                 )
 
 
-def create_run(question: str) -> RunResponse:
-    run_id = uuid4()
+def create_run(question: str, run_id: UUID | None = None) -> RunResponse:
+    run_id = run_id or uuid4()
     timestamp = datetime.now(UTC)
     with closing(_connect_metadata()) as connection, connection:
         connection.execute(

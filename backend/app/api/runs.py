@@ -1,22 +1,50 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 
+from app.config import get_settings
 from app.schemas.runs import RunCreateRequest, RunResponse
 from app.providers.errors import ProviderConfigurationError
 from app.providers.factory import validate_provider_configuration
 from app.services.run_service import create_run, get_run
 from app.services.investigation_workflow import process_run
-
-
+from app.services.usage_limits import (
+    ClientIpResolutionError,
+    UsageLimitExceeded,
+    UsageLimitStoreUnavailable,
+    release_model_budget,
+    reserve_investigation,
+    source_ip,
+)
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 
 @router.post("", response_model=RunResponse, status_code=status.HTTP_202_ACCEPTED)
-def submit_run(request: RunCreateRequest, background_tasks: BackgroundTasks) -> RunResponse:
+def submit_run(
+    request: RunCreateRequest,
+    background_tasks: BackgroundTasks,
+    http_request: Request,
+) -> RunResponse | JSONResponse:
+    settings = get_settings()
+    if not settings.investigations_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "investigations_disabled", "message": "New investigations are temporarily unavailable. Please try again later."},
+        )
+    if len(request.question) > settings.max_question_length:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail={"code": "question_too_long", "message": f"Questions must be {settings.max_question_length} characters or fewer."},
+        )
     try:
         validate_provider_configuration(require_credentials=True)
     except ProviderConfigurationError as error:
+        if settings.production:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "model_unavailable", "message": "Investigations are temporarily unavailable. Please try again later."},
+            ) from None
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
@@ -24,7 +52,34 @@ def submit_run(request: RunCreateRequest, background_tasks: BackgroundTasks) -> 
                 "message": error.message,
             },
         ) from error
-    run = create_run(request.question)
+
+    run_id = uuid4()
+    reserved = settings.production
+    if reserved:
+        try:
+            ip = source_ip(http_request, settings)
+            reserve_investigation(run_id, ip, settings)
+        except UsageLimitExceeded as error:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": str(error.retry_after)},
+                content={"detail": {"code": "usage_limit_exceeded", "message": error.message}},
+            )
+        except (UsageLimitStoreUnavailable, ClientIpResolutionError):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "usage_controls_unavailable", "message": "Investigations are temporarily unavailable. Please try again later."},
+            ) from None
+
+    try:
+        run = create_run(request.question, run_id=run_id)
+    except Exception:
+        if reserved:
+            release_model_budget(run_id, settings)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "run_storage_unavailable", "message": "Investigations are temporarily unavailable. Please try again later."},
+        ) from None
     background_tasks.add_task(process_run, run.id)
     return run
 

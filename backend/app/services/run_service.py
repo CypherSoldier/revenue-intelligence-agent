@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.database import run_store
+from app.config import get_settings
+from app.database import postgres_run_store, run_store
 from app.schemas.runs import RunResponse, RunStatus, RunUpdate, StepStatus
 
 
@@ -55,12 +56,12 @@ _ALLOWED_TRANSITIONS = {
 }
 
 
-def create_run(question: str) -> RunResponse:
-    return run_store.create_run(question)
+def create_run(question: str, run_id: UUID | None = None) -> RunResponse:
+    return _store().create_run(question, run_id=run_id)
 
 
 def get_run(run_id: UUID) -> RunResponse | None:
-    return run_store.get_run(run_id)
+    return _store().get_run(run_id)
 
 
 def update_run(run_id: UUID, update: RunUpdate) -> RunResponse:
@@ -130,10 +131,20 @@ def update_run(run_id: UUID, update: RunUpdate) -> RunResponse:
     )
     _validate_references(candidate)
 
-    saved = run_store.save_run(candidate)
+    saved = _store().save_run(candidate)
     if saved is None:
         raise RunNotFoundError(f"No run exists with ID {run_id}.")
     return saved
+
+
+def _store():
+    settings = get_settings()
+    if settings.production or (
+        settings.run_metadata_database_url is not None
+        and bool(settings.run_metadata_database_url.get_secret_value().strip())
+    ):
+        return postgres_run_store
+    return run_store
 
 
 def _validate_references(run: RunResponse) -> None:

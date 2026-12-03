@@ -6,6 +6,9 @@ from app.agent.reporting import ReportAssemblyError, assemble_report
 from app.data.catalog import get_catalog
 from app.providers.errors import ModelProviderError
 from app.providers.factory import get_model_provider
+from app.providers.budgeted import BudgetedModelProvider
+from app.config import get_settings
+from app.services.usage_limits import release_model_budget
 from app.schemas.runs import (
     FailureDetails,
     PlanStepSummary,
@@ -17,6 +20,15 @@ from app.services.run_service import get_run, update_run
 
 
 def process_run(run_id) -> None:
+    settings = get_settings()
+    try:
+        _process_run(run_id, settings)
+    finally:
+        if settings.production:
+            release_model_budget(run_id, settings)
+
+
+def _process_run(run_id, settings) -> None:
     """Advance a saved run to completed, needs_input, or failed and persist it."""
     run = get_run(run_id)
     if run is None or run.status != RunStatus.QUEUED:
@@ -29,7 +41,9 @@ def process_run(run_id) -> None:
     current_step: str | None = None
     try:
         update_run(run_id, RunUpdate(status=RunStatus.INTERPRETING))
-        provider = get_model_provider()
+        provider = BudgetedModelProvider(
+            get_model_provider(), run_id, settings
+        )
         catalog = get_catalog()
         plan = interpret_and_plan(run.question, provider, catalog)
         if plan.decision != "ready":

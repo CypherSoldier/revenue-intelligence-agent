@@ -26,8 +26,9 @@ def ensure_waitlist_store() -> None:
     with psycopg.connect(
         settings.waitlist_database_url.get_secret_value(),
         connect_timeout=settings.limiter_connect_timeout_seconds,
-        options="-c statement_timeout=3000 -c lock_timeout=1000",
     ) as connection:
+        connection.execute("SELECT set_config('statement_timeout', '3000ms', true)")
+        connection.execute("SELECT set_config('lock_timeout', '1000ms', true)")
         connection.execute("SELECT email_normalized FROM waitlist_signups LIMIT 0")
 
 
@@ -70,8 +71,9 @@ def submit_waitlist_signup(
         with psycopg.connect(
             connection_string,
             connect_timeout=settings.limiter_connect_timeout_seconds,
-            options="-c statement_timeout=3000 -c lock_timeout=1000",
         ) as connection:
+            connection.execute("SELECT set_config('statement_timeout', '3000ms', true)")
+            connection.execute("SELECT set_config('lock_timeout', '1000ms', true)")
             connection.execute(
                 """
                 INSERT INTO waitlist_signups (email_normalized, created_at, consented_at, consent_version)

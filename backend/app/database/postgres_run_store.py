@@ -14,12 +14,14 @@ def _connect(settings: Settings | None = None):
     settings = settings or get_settings()
     if settings.run_metadata_database_url is None:
         raise RuntimeError("RUN_METADATA_DATABASE_URL is not configured.")
-    return psycopg.connect(
+    connection = psycopg.connect(
         settings.run_metadata_database_url.get_secret_value(),
         connect_timeout=settings.limiter_connect_timeout_seconds,
-        options="-c statement_timeout=5000 -c lock_timeout=2000",
         row_factory=dict_row,
     )
+    connection.execute("SELECT set_config('statement_timeout', '5000ms', true)")
+    connection.execute("SELECT set_config('lock_timeout', '2000ms', true)")
+    return connection
 
 
 def initialize_run_store() -> None:

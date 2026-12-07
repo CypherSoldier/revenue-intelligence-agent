@@ -91,11 +91,13 @@ def _key_hash(scope: str, raw_key: str, settings: Settings) -> str:
 def _connect(settings: Settings):
     if settings.limiter_database_url is None or not settings.limiter_database_url.get_secret_value().strip():
         raise UsageLimitStoreUnavailable("Shared usage limit database is not configured.")
-    return psycopg.connect(
+    connection = psycopg.connect(
         settings.limiter_database_url.get_secret_value(),
         connect_timeout=settings.limiter_connect_timeout_seconds,
-        options="-c statement_timeout=3000 -c lock_timeout=1000",
     )
+    connection.execute("SELECT set_config('statement_timeout', '3000ms', true)")
+    connection.execute("SELECT set_config('lock_timeout', '1000ms', true)")
+    return connection
 
 
 def reserve_many(

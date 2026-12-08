@@ -65,7 +65,7 @@ def get_run(run_id: UUID) -> RunResponse | None:
 
 
 def update_run(run_id: UUID, update: RunUpdate) -> RunResponse:
-    current = run_store.get_run(run_id)
+    current = _store().get_run(run_id)
     if current is None:
         raise RunNotFoundError(f"No run exists with ID {run_id}.")
 

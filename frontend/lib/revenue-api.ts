@@ -60,6 +60,7 @@ export interface EvidenceReference {
   metric: string
   period: string
   summary: string
+  currency?: string
   values: Record<string, string | number | boolean | null>
 }
 
@@ -166,4 +167,14 @@ export function createRun(question: string): Promise<InvestigationRun> {
 
 export function getRun(runId: string): Promise<InvestigationRun> {
   return request<InvestigationRun>(`/runs/${encodeURIComponent(runId)}`)
+}
+
+export function retryRun(runId: string): Promise<InvestigationRun> {
+  return request<InvestigationRun>(`/runs/${encodeURIComponent(runId)}/retry`, {
+    method: 'POST',
+  })
+}
+
+export function deleteRun(runId: string): Promise<void> {
+  return request<void>(`/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' })
 }

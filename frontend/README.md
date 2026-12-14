@@ -4,6 +4,10 @@ This Next.js app is the local investigation workspace. It submits questions to t
 
 See the [repository README](../README.md) for clean setup, seeding, troubleshooting, limitations, and the demo script.
 
+The root route is the public prototype landing page; **Try the demo** opens `/demo`, which preserves the investigation workspace. `/privacy` and `/terms` contain owner-review draft disclosures. Set `NEXT_PUBLIC_CONTACT_EMAIL` in `frontend/.env.local` to show a real contact address; when unset, the UI clearly says it is not configured.
+
+The waitlist submits to `POST /waitlist`. Configure `WAITLIST_DATABASE_URL` in the backend environment and apply `backend/migrations/001_waitlist.sql` before enabling signups. The schema stores normalized email, creation time, consent time, and consent version. The endpoint does not expose signup records. The owner must update the privacy notice with the selected managed PostgreSQL provider and review both policy pages before promotion. See [waitlist administration](../docs/waitlist-administration.md) for restricted export/deletion and retention steps.
+
 ## Run locally
 
 From the repository root, start the backend first. Then configure and start the frontend:

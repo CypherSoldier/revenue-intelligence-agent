@@ -7,7 +7,7 @@ export default function TermsPage() {
       <p className="policy-review">Draft for owner and legal review before promotion</p>
       <h1>Demo terms and acceptable use</h1>
       <p className="policy-updated">Last updated: December 1, 2026</p>
-      <p>This is an experimental prototype for demonstration. It uses one synthetic dataset covering January–June 2025, with net revenue grouped by region. It does not connect to client data, accept uploads, or provide production business services.</p>
+      <p>This is an experimental prototype for demonstration. It uses a synthetic January–June 2025 revenue dataset denominated in South African rand (ZAR) and grouped across South Africa&apos;s nine provinces. The figures do not represent actual regional revenue. It does not connect to client data, accept uploads, or provide production business services.</p>
       <h2>Use the demo appropriately</h2>
       <ul>
         <li>Submit questions about the synthetic demo data only. Do not enter personal, confidential, regulated, or client information.</li>

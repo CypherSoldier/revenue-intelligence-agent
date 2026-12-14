@@ -7,11 +7,14 @@ import {
   Clock3,
   Database,
   FileText,
+  Eye,
   Play,
   Search,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import {
@@ -19,10 +22,12 @@ import {
   EvidenceReference,
   checkApiHealth,
   createRun,
+  deleteRun,
   getRun,
   InvestigationRun,
   PlanStep,
   RevenueApiError,
+  retryRun,
 } from '@/lib/revenue-api'
 
 type HealthState =
@@ -123,6 +128,8 @@ function QueryReferences({ run }: { run: InvestigationRun | null }) {
 
 function EvidenceCard({ evidence }: { evidence: EvidenceReference }) {
   const entries = Object.entries(evidence.values)
+  const currency = evidence.currency ?? 'USD'
+  const isRevenue = evidence.metric.toLocaleLowerCase().includes('revenue')
   return (
     <article className="evidence-card" id={`evidence-${evidence.id}`}>
       <div className="evidence-heading">
@@ -136,7 +143,9 @@ function EvidenceCard({ evidence }: { evidence: EvidenceReference }) {
           {entries.map(([name, value]) => (
             <div key={name}>
               <dt>{name.replaceAll('_', ' ')}</dt>
-              <dd>{value === null ? '—' : typeof value === 'number' ? value.toLocaleString('en-US') : String(value)}</dd>
+              <dd>{value === null ? '—' : typeof value === 'number'
+                ? new Intl.NumberFormat(currency === 'ZAR' ? 'en-ZA' : 'en-US', isRevenue ? { style: 'currency', currency, maximumFractionDigits: 0 } : {}).format(value)
+                : String(value)}</dd>
             </div>
           ))}
         </dl>
@@ -145,7 +154,112 @@ function EvidenceCard({ evidence }: { evidence: EvidenceReference }) {
   )
 }
 
-function ReportPanel({ run }: { run: InvestigationRun | null }) {
+function evidenceKey(evidence: EvidenceReference) {
+  const values = Object.entries(evidence.values).sort(([a], [b]) => a.localeCompare(b))
+  return JSON.stringify([evidence.metric, evidence.period, evidence.currency ?? 'USD', values])
+}
+
+function EvidenceViewer({
+  evidence,
+  onClose,
+}: {
+  evidence: EvidenceReference[]
+  onClose: () => void
+}) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const uniqueEvidence = Array.from(
+    new Map(evidence.map((item) => [evidenceKey(item), item])).values(),
+  )
+
+  return (
+    <div className="evidence-modal-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose()
+    }}>
+      <section className="evidence-modal" role="dialog" aria-modal="true" aria-labelledby="evidence-dialog-title">
+        <header className="evidence-modal-header">
+          <div><h2 id="evidence-dialog-title">Supporting evidence</h2><p>{uniqueEvidence.length} unique result {uniqueEvidence.length === 1 ? 'row' : 'rows'}</p></div>
+          <button className="icon-button" type="button" onClick={onClose} aria-label="Close evidence"><X size={18} /></button>
+        </header>
+        <div className="evidence-modal-list">
+          {uniqueEvidence.map((item) => <EvidenceCard evidence={item} key={evidenceKey(item)} />)}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function DeleteRunDialog({
+  run,
+  isDeleting,
+  onCancel,
+  onConfirm,
+}: {
+  run: InvestigationRun
+  isDeleting: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (isDeleting) dialog.current?.querySelector<HTMLButtonElement>('.confirm-delete')?.focus()
+    else cancelButton.current?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        if (!isDeleting) onCancel()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const buttons = dialog.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+      if (!buttons?.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isDeleting, onCancel])
+
+  return (
+    <div className="confirm-modal-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !isDeleting) onCancel()
+    }}>
+      <section ref={dialog} className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-run-title" aria-describedby="delete-run-description">
+        <div className="confirm-modal-icon"><Trash2 size={18} /></div>
+        <h2 id="delete-run-title">Delete this investigation?</h2>
+        <p id="delete-run-description">This removes the saved run from the server and recent investigations in this browser. This can’t be undone.</p>
+        <div className="confirm-run-question">“{run.question}”</div>
+        <div className="confirm-modal-actions">
+          <button ref={cancelButton} className="confirm-cancel" type="button" onClick={onCancel} disabled={isDeleting}>Cancel</button>
+          <button className="confirm-delete" type="button" onClick={onConfirm} disabled={isDeleting}>
+            {isDeleting ? <><span className="button-spinner" aria-hidden="true" />Deleting…</> : <><Trash2 size={14} />Delete investigation</>}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function ReportPanel({
+  run,
+  onViewEvidence,
+}: {
+  run: InvestigationRun | null
+  onViewEvidence: (evidenceIds?: string[]) => void
+}) {
   if (!run?.report) {
     return (
       <div className="panel findings-panel empty-report" aria-live="polite">
@@ -188,34 +302,33 @@ function ReportPanel({ run }: { run: InvestigationRun | null }) {
 
       {run.report.findings.length > 0 && (
         <div className="report-findings">
-          {run.report.findings.map((finding, index) => (
-            <article className="report-finding" key={`${index}-${finding.text}`}>
-              <span className="rank">{String(index + 1).padStart(2, '0')}</span>
-              <div>
-                <p>{finding.text}</p>
-                {finding.evidence_ids.length > 0 && (
-                  <div className="finding-evidence-links">
-                    <span className="finding-evidence-count">
-                      Supported by {finding.evidence_ids.length} evidence {finding.evidence_ids.length === 1 ? 'item' : 'items'}:
-                    </span>
-                    {finding.evidence_ids.map((id, evidenceIndex) => (
-                      <a href={`#evidence-${id}`} key={id}>Evidence {evidenceIndex + 1}</a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </article>
-          ))}
+          {run.report.findings.map((finding, index) => {
+            const findingEvidence = finding.evidence_ids
+              .map((id) => evidenceById.get(id))
+              .filter((item): item is EvidenceReference => item !== undefined)
+            const uniqueFindingEvidence = new Set(findingEvidence.map(evidenceKey)).size
+            return (
+              <article className="report-finding" key={`${index}-${finding.text}`}>
+                <span className="rank">{String(index + 1).padStart(2, '0')}</span>
+                <div>
+                  <p>{finding.text}</p>
+                  {finding.evidence_ids.length > 0 && (
+                    <div className="finding-evidence-links">
+                      <span className="finding-evidence-count">
+                        Supported by {uniqueFindingEvidence} result {uniqueFindingEvidence === 1 ? 'row' : 'rows'}:
+                      </span>
+                      <button className="text-action" type="button" onClick={() => onViewEvidence(finding.evidence_ids)}>View evidence</button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            )
+          })}
         </div>
       )}
 
       {run.evidence_references.length > 0 && (
-        <div className="report-evidence">
-          <div className="contributors-title">Supporting evidence</div>
-          {run.evidence_references.map((evidence) => (
-            <EvidenceCard evidence={evidence} key={evidence.id} />
-          ))}
-        </div>
+        <div className="report-evidence"><button className="evidence-open-button" type="button" onClick={() => onViewEvidence()}><Eye size={14} /> View supporting evidence <span>{new Set(run.evidence_references.map(evidenceKey)).size} unique rows</span></button></div>
       )}
 
       {run.report.caveats.length > 0 && (
@@ -250,6 +363,10 @@ export function RevenueInvestigation() {
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isReloading, setIsReloading] = useState(false)
+  const [isRetrying, setIsRetrying] = useState(false)
+  const [deletingRunId, setDeletingRunId] = useState<string | null>(null)
+  const [runPendingDelete, setRunPendingDelete] = useState<InvestigationRun | null>(null)
+  const [evidenceIds, setEvidenceIds] = useState<string[] | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [reloadMessage, setReloadMessage] = useState<string | null>(null)
@@ -393,6 +510,54 @@ export function RevenueInvestigation() {
     }
   }
 
+  async function retryFailedRun() {
+    if (!run || run.status !== 'failed') return
+    setIsRetrying(true)
+    setReloadMessage(null)
+    try {
+      const retried = await retryRun(run.id)
+      setRun(retried)
+      setQuestion(retried.question)
+      setHistory((current) => mergeRunHistory(current, retried))
+    } catch (error) {
+      setReloadMessage(error instanceof RevenueApiError ? error.message : 'The run could not be retried.')
+    } finally {
+      setIsRetrying(false)
+    }
+  }
+
+  function requestDeleteRun(target: InvestigationRun) {
+    if (!['completed', 'needs_input', 'failed'].includes(target.status)) return
+    setRunPendingDelete(target)
+  }
+
+  async function confirmDeleteRun() {
+    const target = runPendingDelete
+    if (!target) return
+    setDeletingRunId(target.id)
+    setReloadMessage(null)
+    try {
+      await deleteRun(target.id)
+      const remaining = history.filter((item) => item.id !== target.id)
+      setHistory(remaining)
+      if (run?.id === target.id) {
+        const nextRun = remaining[0] ?? null
+        setRun(nextRun)
+        setQuestion(nextRun?.question ?? '')
+      }
+      setRunPendingDelete(null)
+    } catch (error) {
+      setReloadMessage(error instanceof RevenueApiError ? error.message : 'The saved run could not be deleted.')
+      setRunPendingDelete(null)
+    } finally {
+      setDeletingRunId(null)
+    }
+  }
+
+  function showEvidence(ids?: string[]) {
+    setEvidenceIds(ids ?? [])
+  }
+
   function startNewInvestigation() {
     setRun(null)
     setQuestion('')
@@ -406,8 +571,8 @@ export function RevenueInvestigation() {
     : health.phase === 'offline'
       ? 'API unavailable'
       : health.data.model_configured
-        ? 'API online · Gemini ready'
-        : 'API online · Gemini key missing'
+        ? 'API online · OpenAI ready'
+        : 'API online · OpenAI key missing'
 
   return (
     <main className="app-shell">
@@ -452,18 +617,20 @@ export function RevenueInvestigation() {
             </div>
             <div className="history-list">
               {history.map((item) => (
-                <button
-                  className={`history-item${run?.id === item.id ? ' selected' : ''}`}
-                  type="button"
-                  key={item.id}
-                  onClick={() => selectHistoryRun(item.id)}
-                  disabled={isReloading}
-                  aria-current={run?.id === item.id ? 'true' : undefined}
-                >
-                  <span className={`history-status history-status-${item.status.replace('_', '-')}`} />
-                  <span className="history-copy"><strong>{item.question}</strong><small>{statusLabel(item.status)} · {new Date(item.updated_at).toLocaleString()}</small></span>
-                  <span className="history-open">Open</span>
-                </button>
+                <div className="history-row" key={item.id}>
+                  <button
+                    className={`history-item${run?.id === item.id ? ' selected' : ''}`}
+                    type="button"
+                    onClick={() => selectHistoryRun(item.id)}
+                    disabled={isReloading}
+                    aria-current={run?.id === item.id ? 'true' : undefined}
+                  >
+                    <span className={`history-status history-status-${item.status.replace('_', '-')}`} />
+                    <span className="history-copy"><strong>{item.question}</strong><small>{statusLabel(item.status)} · {new Date(item.updated_at).toLocaleString()}</small></span>
+                    <span className="history-open">Open</span>
+                  </button>
+                  <button className="history-delete" type="button" onClick={() => requestDeleteRun(item)} disabled={deletingRunId === item.id || !['completed', 'needs_input', 'failed'].includes(item.status)} aria-label={`Delete investigation: ${item.question}`} title="Delete saved investigation"><Trash2 size={14} /></button>
+                </div>
               ))}
             </div>
           </section>
@@ -500,10 +667,10 @@ export function RevenueInvestigation() {
               </button>
             </div>
             <div className="question-form-meta">
-              <span id="question-help">Questions are limited to the synthetic January–June 2025 revenue dataset.</span>
+              <span id="question-help">Questions are limited to the synthetic January–June 2025 South African revenue dataset.</span>
               <span>{question.length}/2000</span>
             </div>
-              <p className="question-disclosure">Do not submit personal or confidential information. Your question and its query evidence are processed by Gemini and saved with the run. Read the <Link href="/privacy">privacy notice</Link> and <Link href="/terms">demo terms</Link>.</p>
+              <p className="question-disclosure">Do not submit personal or confidential information. Your question and its query evidence are processed by the configured model provider and saved with the run. Read the <Link href="/privacy">privacy notice</Link> and <Link href="/terms">demo terms</Link>.</p>
             {(validationError || requestError) && (
               <div className="request-error" id="question-error" role="alert">
                 <AlertCircle size={15} /><span>{validationError ?? requestError}</span>
@@ -514,7 +681,7 @@ export function RevenueInvestigation() {
           <div className="question-meta">
             <span><Database size={13} /> Synthetic revenue dataset</span>
             <span className="meta-divider" />
-            <span>Calendar quarters · USD · by region</span>
+            <span>Calendar quarters · ZAR · by province</span>
           </div>
         </section>
 
@@ -529,9 +696,11 @@ export function RevenueInvestigation() {
               <span className="run-summary-question">{run.question}</span>
               <span className="run-summary-id">Saved run · {run.id}</span>
             </div>
-            <button className="reload-button" type="button" onClick={reloadRun} disabled={isReloading || isSubmitting}>
-              {isReloading ? 'Reloading…' : 'Reload saved run'}
-            </button>
+            <div className="run-summary-actions">
+              {run.status === 'failed' && <button className="reload-button" type="button" onClick={retryFailedRun} disabled={isRetrying || isSubmitting}>{isRetrying ? 'Retrying…' : 'Retry run'}</button>}
+              <button className="reload-button" type="button" onClick={reloadRun} disabled={isReloading || isSubmitting}>{isReloading ? 'Reloading…' : 'Reload saved run'}</button>
+              {['completed', 'needs_input', 'failed'].includes(run.status) && <button className="history-delete summary-delete" type="button" onClick={() => requestDeleteRun(run)} disabled={deletingRunId === run.id} aria-label="Delete saved run" title="Delete saved run"><Trash2 size={15} /></button>}
+            </div>
           </section>
         )}
         {reloadMessage && <div className="reload-message" role="status">{reloadMessage}</div>}
@@ -570,10 +739,12 @@ export function RevenueInvestigation() {
               <span className="label-number">03</span>
               <div><h2 id="findings-title">Findings</h2><p>Evidence-backed results for this run</p></div>
             </div>
-            <ReportPanel run={run} />
+            <ReportPanel run={run} onViewEvidence={showEvidence} />
           </section>
         </div>
       </div>
+      {run && evidenceIds !== null && <EvidenceViewer evidence={run.evidence_references.filter((item) => evidenceIds.length === 0 || evidenceIds.includes(item.id))} onClose={() => setEvidenceIds(null)} />}
+      {runPendingDelete && <DeleteRunDialog run={runPendingDelete} isDeleting={deletingRunId === runPendingDelete.id} onCancel={() => setRunPendingDelete(null)} onConfirm={confirmDeleteRun} />}
     </main>
   )
 }

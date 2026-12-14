@@ -34,3 +34,5 @@
 .policy-page .policy-review { margin:36px 0 0; color:#9b6422; font-size:12px; font-weight:700; }
 .policy-page .policy-updated { margin:0 0 26px; color:#87979a; font-size:12px; }
 .policy-page :focus-visible { outline:3px solid #137b7366; outline-offset:3px; }
+
+.landing-page .metric-tag{background:#eaf8f1;color:#21845a}.landing-page .bar-q1{height:78px}.landing-page .bar-q2{height:84px}.landing-page .plot-bars .plot-bar-wrap:first-child .plot-value{bottom:96px}.landing-page .plot-bars .plot-bar-wrap:last-child .plot-value{bottom:102px}

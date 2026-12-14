@@ -59,7 +59,7 @@ class ModelResponse(BaseModel):
     text: str | None = None
     tool_calls: list[ModelToolCall] = Field(default_factory=list, max_length=16)
     structured_output: dict[str, Any] | None = None
-    # Gemini 3 function calls require this opaque history part on the next turn.
+    # Opaque provider replay state used to continue a tool call on the next turn.
     provider_context: str | None = Field(default=None, exclude=True, repr=False)
     finish_reason: str | None = None
     prompt_tokens: int | None = Field(default=None, ge=0)

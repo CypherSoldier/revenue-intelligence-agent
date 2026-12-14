@@ -186,7 +186,7 @@ def execute_plan(
                 )
                 queries.append(query_ref)
                 evidence.extend(_evidence_for_result(
-                    step.step_id, query_ref, metric.name,
+                    step.step_id, query_ref, metric.name, catalog.currency,
                     " and ".join(period.label for period in plan.periods), query_result,
                 ))
                 messages.append(ModelMessage(
@@ -295,9 +295,9 @@ def validate_plan_query(sql: str, parameters: list, plan: PlanningResult, metric
         for selected in statement.expressions
         for column in selected.find_all(exp.Column)
     }
-    if "region" not in plan.dimensions and "region" in selected_columns:
+    if "province" not in plan.dimensions and "province" in selected_columns:
         raise QueryPolicyError(
-            "plan_scope_mismatch", "The query selected a region breakdown not present in the plan."
+            "plan_scope_mismatch", "The query selected a province breakdown not present in the plan."
         )
 
 
@@ -324,6 +324,7 @@ def _evidence_for_result(
     step_id: str,
     query: QueryReference,
     metric: str,
+    currency: str,
     period: str,
     result: QueryResult,
 ) -> list[EvidenceReference]:
@@ -334,6 +335,7 @@ def _evidence_for_result(
             id=uuid4(), step_id=step_id, query_id=query.id,
             label=f"{metric} result row {index}", metric=metric, period=period,
             summary="Executed query result: " + json.dumps(values, ensure_ascii=False),
+            currency=currency,
             values=values,
         ))
     return items

@@ -7,8 +7,8 @@ from app.schemas.catalog import (
 
 
 CATALOG = DataCatalog(
-    dataset_name="Synthetic monthly revenue demo dataset",
-    currency="USD",
+    dataset_name="Synthetic South African monthly revenue demo dataset",
+    currency="ZAR",
     coverage_start="2025-01-01",
     coverage_end="2025-06-30",
     reporting_calendar="Calendar months and calendar quarters",
@@ -16,10 +16,10 @@ CATALOG = DataCatalog(
         TableDefinition(
             name="monthly_sales",
             description=(
-                "Synthetic monthly net revenue by region. Contains aggregate "
+                "Synthetic monthly net revenue by South African province. Contains aggregate "
                 "values only and no customer, product, or causal-driver detail."
             ),
-            grain="One row per month_start and region",
+            grain="One row per month_start and province",
             columns=[
                 ColumnDefinition(
                     name="month_start",
@@ -27,15 +27,19 @@ CATALOG = DataCatalog(
                     description="First day of the reporting month.",
                 ),
                 ColumnDefinition(
-                    name="region",
+                    name="province",
                     data_type="TEXT",
-                    description="One of North, South, or West.",
+                    description=(
+                        "One of South Africa's nine provinces: Eastern Cape, Free State, "
+                        "Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, Northern Cape, "
+                        "North West, or Western Cape."
+                    ),
                 ),
                 ColumnDefinition(
-                    name="net_revenue_usd",
+                    name="net_revenue_zar",
                     data_type="INTEGER",
                     description=(
-                        "Non-negative whole USD after discounts; excludes tax, "
+                        "Non-negative whole South African rand after discounts; excludes tax, "
                         "shipping, and refunds."
                     ),
                 ),
@@ -44,17 +48,17 @@ CATALOG = DataCatalog(
     ],
     metrics=[
         MetricDefinition(
-            id="net_revenue_usd",
+            id="net_revenue_zar",
             name="Net revenue",
-            expression="SUM(monthly_sales.net_revenue_usd)",
-            unit="whole USD",
+            expression="SUM(monthly_sales.net_revenue_zar)",
+            unit="whole South African rand (ZAR)",
             description=(
                 "Revenue after discounts, excluding tax, shipping, and refunds. "
                 "The data supports descriptive comparisons only and cannot "
                 "establish causal drivers."
             ),
             time_column="monthly_sales.month_start",
-            supported_dimensions=["region"],
+            supported_dimensions=["province"],
         )
     ],
 )

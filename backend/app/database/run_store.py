@@ -165,6 +165,14 @@ def get_run(run_id: UUID) -> RunResponse | None:
     )
 
 
+def delete_run(run_id: UUID) -> bool:
+    with closing(_connect_metadata()) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM analysis_runs WHERE id = ?", (str(run_id),)
+        )
+        return cursor.rowcount > 0
+
+
 def _json_for_models(models: list) -> str:
     return json.dumps(
         [model.model_dump(mode="json") for model in models],

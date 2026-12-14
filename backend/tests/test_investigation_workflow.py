@@ -53,9 +53,9 @@ class FakeProvider:
                     )],
                 )
             sql = (
-                "SELECT SUM(net_revenue_usd) AS total_usd FROM monthly_sales WHERE month_start >= ? AND month_start < ? AND readfile('secret') IS NULL"
+                "SELECT SUM(net_revenue_zar) AS total_zar FROM monthly_sales WHERE month_start >= ? AND month_start < ? AND readfile('secret') IS NULL"
                 if self.mode == "unsafe_query"
-                else "SELECT SUM(net_revenue_usd) AS total_usd FROM monthly_sales WHERE month_start >= ? AND month_start < ?"
+                else "SELECT SUM(net_revenue_zar) AS total_zar FROM monthly_sales WHERE month_start >= ? AND month_start < ?"
             )
             return ModelResponse(
                 provider=self.provider_name,
@@ -85,7 +85,7 @@ class FakeProvider:
                 output = {
                     "decision": "ready",
                     "message": "Sum net revenue for Q1 2025.",
-                    "metric_id": "net_revenue_usd",
+                    "metric_id": "net_revenue_zar",
                     "periods": [{
                         "label": "Q1 2025",
                         "start": "2025-01-01",
@@ -109,14 +109,14 @@ class FakeProvider:
         findings = []
         if evidence_id:
             findings = [{
-                "text": "Q1 net revenue totals $1.2 million.",
+                "text": "Q1 net revenue totals R195 million.",
                 "evidence_ids": [str(UUID(evidence_id.group(1)))],
             }]
         return ModelResponse(
             provider=self.provider_name,
             model=self.model_name,
             structured_output={
-                "answer": "Net revenue for Q1 2025 was $1.2 million.",
+                "answer": "Net revenue for Q1 2025 was R195 million.",
                 "findings": findings,
                 "caveats": [],
             },
@@ -133,7 +133,7 @@ def configured_app(tmp_path, monkeypatch):
     seed_analytics_database(analytics_path)
     monkeypatch.setenv("ANALYTICS_DB_PATH", str(analytics_path))
     monkeypatch.setenv("RUN_METADATA_DB_PATH", str(metadata_path))
-    monkeypatch.setenv("GEMINI_API_KEY", "test-only-configured-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-configured-key")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -173,8 +173,9 @@ def test_api_persists_success_clarification_and_failure(
         assert evidence
         assert evidence[0]["query_id"] == run["query_references"][0]["id"]
         assert evidence[0]["metric"] == "Net revenue"
+        assert evidence[0]["currency"] == "ZAR"
         assert evidence[0]["period"] == "Q1 2025"
-        assert evidence[0]["values"] == {"total_usd": 1_200_000}
+        assert evidence[0]["values"] == {"total_zar": 195_000_000}
         assert run["report"]["findings"][0]["evidence_ids"] == [evidence[0]["id"]]
         assert any("causal" in caveat.casefold() for caveat in run["report"]["caveats"])
     elif mode == "clarification":
@@ -292,7 +293,7 @@ def test_empty_query_result_cannot_become_a_revenue_claim(configured_app, monkey
     )
     monkeypatch.setattr(
         "app.agent.execution.AnalyticsRepository.execute_query",
-        lambda self, sql, parameters=(): QueryResult(columns=["total_usd"], rows=[]),
+        lambda self, sql, parameters=(): QueryResult(columns=["total_zar"], rows=[]),
     )
 
     with TestClient(app) as client:

@@ -64,6 +64,10 @@ def get_run(run_id: UUID) -> RunResponse | None:
     return _store().get_run(run_id)
 
 
+def delete_run(run_id: UUID) -> bool:
+    return _store().delete_run(run_id)
+
+
 def update_run(run_id: UUID, update: RunUpdate) -> RunResponse:
     current = _store().get_run(run_id)
     if current is None:

@@ -33,7 +33,7 @@ def database_paths(tmp_path, monkeypatch):
     seed_analytics_database(analytics_path)
     monkeypatch.setenv("ANALYTICS_DB_PATH", str(analytics_path))
     monkeypatch.setenv("RUN_METADATA_DB_PATH", str(metadata_path))
-    monkeypatch.setenv("GEMINI_API_KEY", "test-only-configured-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-configured-key")
     get_settings.cache_clear()
     yield analytics_path, metadata_path
     get_settings.cache_clear()
@@ -73,7 +73,7 @@ def test_run_service_persists_plan_queries_evidence_and_report(database_paths):
         step_id = "compare-periods"
         query_id = uuid4()
         evidence_id = uuid4()
-        query_sql = "SELECT SUM(net_revenue_usd) AS total FROM monthly_sales"
+        query_sql = "SELECT SUM(net_revenue_zar) AS total FROM monthly_sales"
         step = PlanStepSummary(
             step_id=step_id,
             sequence=1,
@@ -95,16 +95,17 @@ def test_run_service_persists_plan_queries_evidence_and_report(database_paths):
             step_id=step_id,
             query_id=query_id,
             label="Quarter totals",
-            metric="net_revenue_usd",
+            metric="net_revenue_zar",
             period="Q1 and Q2 2025",
-            summary="Q1 was $1.2m and Q2 was $1.0m.",
-            values={"q1_usd": 1_200_000, "q2_usd": 1_000_000},
+            summary="Q1 was R195m and Q2 was R211m.",
+            currency="ZAR",
+            values={"q1_zar": 195_000_000, "q2_zar": 211_000_000},
         )
         report = RunReport(
-            answer="Net revenue declined by $200,000, or 16.7%.",
+            answer="Net revenue increased by R16 million, or 8.2%.",
             findings=[
                 ReportFinding(
-                    text="Q2 was $200,000 below Q1.", evidence_ids=[evidence_id]
+                    text="Q2 was R16 million above Q1.", evidence_ids=[evidence_id]
                 )
             ],
             caveats=["The comparison is descriptive and does not establish cause."],
@@ -157,7 +158,7 @@ def test_run_service_persists_plan_queries_evidence_and_report(database_paths):
     with sqlite3.connect(analytics_path) as analytics:
         assert analytics.execute(
             "SELECT COUNT(*) FROM monthly_sales"
-        ).fetchone()[0] == 18
+        ).fetchone()[0] == 54
         tables = {
             row[0]
             for row in analytics.execute(

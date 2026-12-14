@@ -120,6 +120,14 @@ def get_run(run_id: UUID) -> RunResponse | None:
     )
 
 
+def delete_run(run_id: UUID) -> bool:
+    with _connect() as connection:
+        cursor = connection.execute(
+            "DELETE FROM analysis_runs WHERE id = %s", (run_id,)
+        )
+        return cursor.rowcount > 0
+
+
 def _json_value(value):
     if value is None:
         return None

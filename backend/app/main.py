@@ -52,7 +52,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type"],
     expose_headers=["Retry-After"],
     max_age=600,
@@ -128,8 +128,8 @@ def health() -> dict[str, str | bool]:
     return {
         "status": "ok",
         "model_provider": settings.llm_provider,
-        "model": settings.gemini_model,
-        "model_configured": settings.gemini_configured,
+        "model": settings.openai_model,
+        "model_configured": settings.openai_configured,
     }
 
 

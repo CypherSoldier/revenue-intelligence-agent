@@ -14,8 +14,12 @@ services:
         value: "true"
       - key: RATE_LIMIT_HASH_SECRET
         generateValue: true
-      - key: GEMINI_API_KEY
+      - key: OPENAI_API_KEY
         sync: false
+      - key: LLM_PROVIDER
+        value: openai
+      - key: OPENAI_MODEL
+        value: gpt-4.1-mini
       - key: WAITLIST_DATABASE_URL
         sync: false
       - key: LIMITER_DATABASE_URL

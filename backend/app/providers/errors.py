@@ -31,28 +31,28 @@ def provider_http_error(status_code: int) -> ModelProviderError:
         return ModelProviderError(
             "provider_rate_limited",
             "The model provider is rate limiting requests. Try again shortly.",
-            provider="gemini",
+            provider="openai",
             retryable=True,
             http_status=status_code,
         )
     if status_code in {401, 403}:
         return ModelProviderError(
             "provider_authentication_failed",
-            "The model provider rejected the server credential. Check GEMINI_API_KEY.",
-            provider="gemini",
+            "The model provider rejected the server credential. Check OPENAI_API_KEY.",
+            provider="openai",
             http_status=status_code,
         )
     if status_code >= 500:
         return ModelProviderError(
             "provider_unavailable",
             "The model provider is temporarily unavailable. Try again later.",
-            provider="gemini",
+            provider="openai",
             retryable=True,
             http_status=status_code,
         )
     return ModelProviderError(
         "provider_request_failed",
         "The model provider rejected the generation request. Check the model and request configuration.",
-        provider="gemini",
+        provider="openai",
         http_status=status_code,
     )

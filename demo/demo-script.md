@@ -2,9 +2,9 @@
 
 ## Before the demo
 
-1. Follow the clean setup in the [repository README](../README.md), configure the backend Gemini key, and seed the dataset.
+1. Follow the clean setup in the [repository README](../README.md), configure the backend OpenAI key, and seed the dataset.
 2. Start the backend and frontend in separate terminals.
-3. Open `http://localhost:3000` and confirm the header says **API online · Gemini ready**.
+3. Open `http://localhost:3000` and confirm the header says **API online · OpenAI ready**.
 4. Keep the [Day 1 fact sheet](../docs/mvp-day-1-decisions.md#deterministic-seed-facts) available to compare the demo results.
 
 ## Walkthrough (about five minutes)

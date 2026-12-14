@@ -17,7 +17,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    gemini_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
     waitlist_database_url: SecretStr | None = None
     waitlist_consent_version: str = Field(default="2026-12-01", min_length=1, max_length=50)
     app_env: Literal["development", "production"] = "development"
@@ -37,8 +37,8 @@ class Settings(BaseSettings):
     max_waitlist_submissions_per_ip_per_window: int = Field(default=5, ge=1, le=10_000)
     max_waitlist_submissions_per_window: int = Field(default=500, ge=1, le=100_000)
     limiter_connect_timeout_seconds: int = Field(default=3, ge=1, le=15)
-    llm_provider: str = Field(default="gemini", min_length=1, max_length=50)
-    gemini_model: str = Field(default="gemini-3.6-flash", min_length=1, max_length=100)
+    llm_provider: str = Field(default="openai", min_length=1, max_length=50)
+    openai_model: str = Field(default="gpt-4.1-mini", min_length=1, max_length=100)
     analytics_db_path: Path = BACKEND_DIR / "data" / "analytics.sqlite3"
     run_metadata_db_path: Path = BACKEND_DIR / "data" / "run-metadata.sqlite3"
     query_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
@@ -53,10 +53,10 @@ class Settings(BaseSettings):
         return self
 
     @property
-    def gemini_configured(self) -> bool:
+    def openai_configured(self) -> bool:
         return (
-            self.gemini_api_key is not None
-            and bool(self.gemini_api_key.get_secret_value().strip())
+            self.openai_api_key is not None
+            and bool(self.openai_api_key.get_secret_value().strip())
         )
 
     @property

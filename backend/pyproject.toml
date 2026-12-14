@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
-    "google-genai>=1.0",
+    "openai>=2.0",
     "jwt>=1.4.0",
     "pydantic-settings>=2.0",
     "pwdlib>=0.3.1",

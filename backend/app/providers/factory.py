@@ -4,10 +4,10 @@ from threading import Lock
 from app.config import Settings, get_settings
 from app.providers.base import ModelProvider
 from app.providers.errors import ProviderConfigurationError
-from app.providers.gemini import GeminiProvider
+from app.providers.openai import OpenAIProvider
 
 
-_PROVIDER_BUILDERS = {"gemini": GeminiProvider}
+_PROVIDER_BUILDERS = {"openai": OpenAIProvider}
 _PROVIDERS: dict[tuple[str, str, str], ModelProvider] = {}
 _PROVIDER_LOCK = Lock()
 
@@ -24,16 +24,16 @@ def validate_provider_configuration(
             f"LLM_PROVIDER '{settings.llm_provider}' has no registered adapter.",
             provider=settings.llm_provider,
         )
-    if not settings.gemini_model.strip():
+    if not settings.openai_model.strip():
         raise ProviderConfigurationError(
             "model_not_configured",
-            "Set GEMINI_MODEL to a non-empty model ID.",
+            "Set OPENAI_MODEL to a non-empty model ID.",
             provider=settings.llm_provider,
         )
-    if require_credentials and not settings.gemini_configured:
+    if require_credentials and not settings.openai_configured:
         raise ProviderConfigurationError(
             "model_not_configured",
-            "Set GEMINI_API_KEY in backend/.env before submitting an investigation.",
+            "Set OPENAI_API_KEY in backend/.env before submitting an investigation.",
             provider=settings.llm_provider,
         )
 
@@ -41,11 +41,11 @@ def validate_provider_configuration(
 def get_model_provider(settings: Settings | None = None) -> ModelProvider:
     settings = settings or get_settings()
     validate_provider_configuration(settings, require_credentials=True)
-    assert settings.gemini_api_key is not None
+    assert settings.openai_api_key is not None
     cache_key = (
         settings.llm_provider,
-        settings.gemini_model,
-        sha256(settings.gemini_api_key.get_secret_value().encode()).hexdigest(),
+        settings.openai_model,
+        sha256(settings.openai_api_key.get_secret_value().encode()).hexdigest(),
     )
     with _PROVIDER_LOCK:
         provider = _PROVIDERS.get(cache_key)

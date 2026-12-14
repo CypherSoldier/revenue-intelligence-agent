@@ -8,6 +8,6 @@ def test_health_reports_provider_configuration_without_exposing_credentials() ->
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
-    assert response.json()["model_provider"] == "gemini"
+    assert response.json()["model_provider"] == "openai"
     assert "model_configured" in response.json()
-    assert "gemini_api_key" not in response.json()
+    assert "openai_api_key" not in response.json()
